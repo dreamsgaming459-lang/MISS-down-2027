@@ -40,6 +40,7 @@ jobs:
       - name: Set app icon (if icon.png exists)
         run: |
           if [ -f icon.png ]; then
+            rm -rf android/app/src/main/res/mipmap-anydpi-v26
             for dir in android/app/src/main/res/mipmap-*; do
               cp icon.png "$dir/ic_launcher.png"
               cp icon.png "$dir/ic_launcher_round.png"
