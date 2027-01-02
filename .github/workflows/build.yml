@@ -2,12 +2,13 @@ name: Build APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -15,36 +16,46 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: '20'
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
-          distribution: "temurin"
-          java-version: "21"
+          distribution: 'temurin'
+          java-version: '17'
 
       - name: Prepare web files
         run: |
           mkdir -p www
-          cp index.html www/
-          if [ -f icon.png ]; then cp icon.png www/; fi
+          if [ -f "index.html" ]; then
+            cp "index.html" www/index.html
+          elif [ -f "Selection Committee · Pageant Tabulation System - v3.html" ]; then
+            cp "Selection Committee · Pageant Tabulation System - v3.html" www/index.html
+          elif [ -f "Selection Committee · Pageant Tabulation System - v2.html" ]; then
+            cp "Selection Committee · Pageant Tabulation System - v2.html" www/index.html
+          elif [ -f "Selection Committee · Pageant Tabulation System.html" ]; then
+            cp "Selection Committee · Pageant Tabulation System.html" www/index.html
+          else
+            echo "Error: No HTML entry file found in repository root."
+            exit 1
+          fi
 
       - name: Initialize Capacitor Android project
         run: |
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
-          npx cap init "MISS DOWN 2027" "com.missdown.app" --web-dir=www
+          npx cap init "Selection Committee" "com.pageant.selectioncommittee" --web-dir www
           npx cap add android
-          npx cap copy android
 
       - name: Set app icon (if icon.png exists)
         run: |
-          if [ -f icon.png ]; then
-            rm -rf android/app/src/main/res/mipmap-anydpi-v26
-            for dir in android/app/src/main/res/mipmap-*; do
-              cp icon.png "$dir/ic_launcher.png"
-              cp icon.png "$dir/ic_launcher_round.png"
-            done
+          if [ -f "icon.png" ]; then
+            mkdir -p android/app/src/main/res/mipmap-hdpi android/app/src/main/res/mipmap-mdpi android/app/src/main/res/mipmap-xhdpi android/app/src/main/res/mipmap-xxhdpi android/app/src/main/res/mipmap-xxxhdpi
+            cp "icon.png" android/app/src/main/res/mipmap-hdpi/ic_launcher.png || true
+            cp "icon.png" android/app/src/main/res/mipmap-mdpi/ic_launcher.png || true
+            cp "icon.png" android/app/src/main/res/mipmap-xhdpi/ic_launcher.png || true
+            cp "icon.png" android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png || true
+            cp "icon.png" android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png || true
           fi
 
       - name: Build Debug APK
@@ -56,5 +67,5 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MISS-DOWN-2027-apk
+          name: app-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
