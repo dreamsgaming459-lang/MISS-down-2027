@@ -1,0 +1,1580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Selection Committee · Pageant Tabulation System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#0a0a0a',
+            onyx: '#111111',
+            charcoal: '#161616',
+            gold: {
+              DEFAULT: '#d4af37',
+              light: '#f3e5ab',
+              dark: '#9b7b1f',
+              muted: 'rgba(212, 175, 55, 0.25)'
+            }
+          },
+          fontFamily: {
+            serif: ['Cinzel', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      background-color: #0a0a0a;
+      color: #f5f5f5;
+      font-family: 'Inter', system-ui, sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #111111; }
+    ::-webkit-scrollbar-thumb { background: #3a3118; border-radius: 9999px; border: 1px solid #d4af37; }
+    ::-webkit-scrollbar-thumb:hover { background: #d4af37; }
+
+    .gold-text-gradient {
+      background: linear-gradient(135deg, #f3e5ab 0%, #d4af37 50%, #aa831e 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .gold-btn {
+      background: linear-gradient(135deg, #d4af37 0%, #f3e5ab 50%, #b89228 100%);
+      color: #0a0a0a;
+      font-weight: 700;
+      transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    }
+    .gold-btn:hover { box-shadow: 0 0 18px rgba(212, 175, 55, 0.45); transform: translateY(-1px); }
+    .gold-outline-btn {
+      background: #141414;
+      color: #f3e5ab;
+      border: 1px solid rgba(212, 175, 55, 0.55);
+      transition: all 0.2s ease;
+    }
+    .gold-outline-btn:hover { background: rgba(212, 175, 55, 0.14); border-color: #d4af37; }
+    .gold-outline-btn.active {
+      background: linear-gradient(135deg, #d4af37 0%, #f3e5ab 50%, #b89228 100%);
+      color: #0a0a0a;
+      border-color: #f3e5ab;
+      font-weight: 700;
+    }
+    .gold-card {
+      background: #161616;
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+    }
+    .gold-input, .qa-textarea {
+      background: #0d0d0d;
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      color: #f5f5f5;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .qa-textarea {
+      width: 100%;
+      display: block;
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+      word-break: break-word;
+      resize: vertical;
+      line-height: 1.5;
+    }
+    .gold-input:focus, .qa-textarea:focus {
+      outline: none;
+      border-color: #d4af37;
+      box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.2);
+    }
+    .portrait-3-4 {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      background: radial-gradient(circle at center, #1d1a12 0%, #0d0d0d 100%);
+      overflow: hidden;
+    }
+    .portrait-3-4 img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center top;
+      display: block;
+    }
+    .compact-tally-table { font-size: 11px; line-height: 1.3; }
+    .compact-tally-table th, .compact-tally-table td { padding: 6px 8px; }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-anim { animation: toastIn 0.25s ease forwards; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-obsidian text-neutral-100">
+
+  <header class="sticky top-0 z-40 bg-onyx/95 backdrop-blur border-b border-gold/40 shadow-lg">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h1 class="font-serif text-sm sm:text-base md:text-lg font-bold tracking-widest gold-text-gradient leading-tight">
+            SELECTION COMMITTEE
+          </h1>
+          <p class="text-[10px] text-gold-light/70 tracking-wider uppercase">
+            Pageant Tabulation · Resilient Supabase Sync
+          </p>
+        </div>
+        <span id="sync-badge-mobile" class="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-gold/40 bg-black/60 text-[10px] text-gold-light">
+          <span id="sync-dot-mobile" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+          <span id="sync-label-mobile">Local Only</span>
+        </span>
+      </div>
+
+      <nav class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <button id="nav-page-1" onclick="switchPage(1)" class="gold-outline-btn active rounded-lg px-2.5 py-2 text-[11px] font-semibold tracking-wider uppercase">1. SELECTION COMMITTEE</button>
+        <button id="nav-page-2" onclick="switchPage(2)" class="gold-outline-btn rounded-lg px-2.5 py-2 text-[11px] font-semibold tracking-wider uppercase">2. OFFICIAL TALLY</button>
+        <button id="nav-page-3" onclick="switchPage(3)" class="gold-outline-btn rounded-lg px-2.5 py-2 text-[11px] font-semibold tracking-wider uppercase">3. TOP CUTS / FINALISTS</button>
+        <button id="nav-page-4" onclick="switchPage(4)" class="gold-outline-btn rounded-lg px-2.5 py-2 text-[11px] font-semibold tracking-wider uppercase">4. HEADSHOT ROSTER</button>
+        <button id="nav-page-5" onclick="switchPage(5)" class="gold-outline-btn rounded-lg px-2.5 py-2 text-[11px] font-semibold tracking-wider uppercase">5. CLOSED DOOR INTERVIEW</button>
+        <span id="sync-badge-desktop" class="hidden lg:inline-flex items-center gap-1.5 ml-1 px-2.5 py-1.5 rounded-full border border-gold/35 bg-black/60 text-[10px] text-gold-light/90">
+          <span id="sync-dot-desktop" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="sync-label-desktop">Local Only</span>
+        </span>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1 w-full max-w-[1600px] mx-auto px-3 sm:px-6 py-5 sm:py-6">
+    <!-- PAGE 1 -->
+    <section id="page-1" class="space-y-8">
+      <div class="gold-card rounded-2xl p-4 sm:p-6 text-center">
+        <h2 class="font-serif text-xl sm:text-2xl md:text-3xl font-bold tracking-[0.18em] gold-text-gradient uppercase">SELECTION COMMITTEE</h2>
+        <p class="mt-1.5 text-xs text-neutral-400">
+          Swimsuit and Evening Gown support dedicated photo uploads. Q&amp;A rounds use completely separate Question and Answer boxes.
+        </p>
+
+        <div class="mt-5 grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 max-w-4xl mx-auto">
+          <button data-cat="swimsuit" onclick="selectCategory('swimsuit')" class="cat-btn gold-outline-btn active rounded-xl px-3 py-3 text-xs uppercase">SWIMSUIT <span class="block text-[10px] font-normal opacity-80">20% Weight</span></button>
+          <button data-cat="gown" onclick="selectCategory('gown')" class="cat-btn gold-outline-btn rounded-xl px-3 py-3 text-xs uppercase">EVENING GOWN <span class="block text-[10px] font-normal opacity-80">20% Weight</span></button>
+          <button data-cat="semiQA" onclick="selectCategory('semiQA')" class="cat-btn gold-outline-btn rounded-xl px-3 py-3 text-xs uppercase">SEMI-FINAL Q&amp;A <span class="block text-[10px] font-normal opacity-80">20% Weight</span></button>
+          <button data-cat="finalQA" onclick="selectCategory('finalQA')" class="cat-btn gold-outline-btn rounded-xl px-3 py-3 text-xs uppercase">FINAL Q&amp;A <span class="block text-[10px] font-normal opacity-80">20% Weight</span></button>
+        </div>
+
+        <div class="mt-4 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/70 border border-gold/40 text-xs text-gold-light">
+          Active Compilation: <strong id="active-cat-label" class="font-serif tracking-wider text-gold">SWIMSUIT (20%)</strong>
+        </div>
+      </div>
+
+      <div id="sc-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4"></div>
+
+      <!-- JUDGE MANAGEMENT (5 EDITABLE JUDGES) -->
+      <section class="gold-card rounded-2xl p-4 sm:p-6">
+        <h3 class="font-serif text-base sm:text-lg font-bold tracking-wider gold-text-gradient uppercase pb-3 border-b border-gold/30">
+          Judge Management (5 Editable Judges)
+        </h3>
+        <div class="mt-4 overflow-x-auto">
+          <table class="w-full text-left border-collapse compact-tally-table">
+            <thead>
+              <tr class="border-b border-gold/40 text-gold-light uppercase bg-black/50">
+                <th class="w-28">Judge Slot</th>
+                <th>Judge Name (Editable)</th>
+                <th class="w-28 text-center">Status</th>
+              </tr>
+            </thead>
+            <tbody id="judge-mgmt-tbody" class="divide-y divide-gold/15"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- AUTO-SCORE ALL 5 JUDGES -->
+      <section class="gold-card rounded-2xl p-4 sm:p-6">
+        <h3 class="font-serif text-base sm:text-lg font-bold tracking-wider gold-text-gradient uppercase pb-3 border-b border-gold/30">
+          Auto-Score All 5 Judges (50% High-Score Rule)
+        </h3>
+        <div class="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+          <div class="overflow-x-auto rounded-xl border border-gold/30 bg-black/40">
+            <table class="w-full text-left border-collapse compact-tally-table">
+              <thead>
+                <tr class="border-b border-gold/30 text-gold-light uppercase bg-black/60">
+                  <th>Scoring Setting</th>
+                  <th class="text-right">Value</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gold/15">
+                <tr><td class="text-neutral-300">High-Score Chance</td><td class="text-right font-semibold text-gold-light">50%</td></tr>
+                <tr><td class="text-neutral-300">High Range</td><td class="text-right font-semibold text-emerald-400">85–99</td></tr>
+                <tr><td class="text-neutral-300">Normal / Low Range</td><td class="text-right font-semibold text-amber-300">58–84</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="rounded-xl border border-gold/30 bg-black/40 p-4 space-y-3">
+            <div class="text-[11px] uppercase tracking-wider text-gold-light/80 font-semibold">Current Candidate · Current Category</div>
+            <div class="flex flex-col sm:flex-row gap-2.5">
+              <select id="auto-score-candidate-select" class="gold-input rounded-lg px-3 py-2 text-xs flex-1"></select>
+              <div id="auto-score-cat-badge" class="px-3 py-2 rounded-lg border border-gold/40 bg-onyx text-gold-light text-xs font-semibold flex items-center justify-center">SWIMSUIT</div>
+            </div>
+            <button onclick="handleAutoScoreClick()" class="gold-btn w-full rounded-xl py-2.5 px-4 text-xs uppercase">🎲 Auto-Score All Judges</button>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- PAGE 2: OFFICIAL TALLY -->
+    <section id="page-2" class="hidden space-y-5">
+      <div class="gold-card rounded-2xl p-4 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-gold/30">
+          <div>
+            <h2 class="font-serif text-lg sm:text-xl font-bold tracking-[0.14em] gold-text-gradient uppercase">Official Tally &amp; Score Ranking</h2>
+            <p class="text-[11px] text-neutral-400 mt-0.5">5 equal categories (20% each): Swimsuit, Evening Gown, Semi-Final Q&amp;A, Final Q&amp;A, Closed Door Interview.</p>
+          </div>
+          <button onclick="switchPage(3)" class="gold-outline-btn rounded-lg px-3 py-2 text-[11px] uppercase">Open Top Cuts</button>
+        </div>
+        <div class="mt-4 overflow-x-auto rounded-xl border border-gold/30">
+          <table class="w-full min-w-[860px] border-collapse compact-tally-table">
+            <thead>
+              <tr class="bg-black/80 border-b border-gold/50 text-gold-light uppercase text-[10px]">
+                <th class="text-center w-12">Rank</th>
+                <th class="text-center w-16">Cand #</th>
+                <th class="text-left min-w-[130px]">Country</th>
+                <th class="text-center">Swim (20%)</th>
+                <th class="text-center">Gown (20%)</th>
+                <th class="text-center">Semi Q&amp;A (20%)</th>
+                <th class="text-center">Final Q&amp;A (20%)</th>
+                <th class="text-center">Closed Door (20%)</th>
+                <th class="text-center text-gold">Overall</th>
+                <th class="text-center">Cut Status</th>
+              </tr>
+            </thead>
+            <tbody id="tally-tbody" class="divide-y divide-gold/15 bg-charcoal"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 3: TOP CUTS / FINALISTS -->
+    <section id="page-3" class="hidden space-y-5">
+      <div class="gold-card rounded-2xl p-4 sm:p-6">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-4 border-b border-gold/30">
+          <div>
+            <h2 class="font-serif text-lg sm:text-xl font-bold tracking-[0.14em] gold-text-gradient uppercase">Top Cuts / Finalists</h2>
+            <p class="text-[11px] text-neutral-400 mt-0.5">Strict cut limits (Top 20, Top 10, Top 5, Top 5 Finalists) derived from Official Tally rankings, with manual override support.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="autoPopulateCut(activeCutKey)" class="gold-outline-btn rounded-lg px-3 py-1.5 text-[11px] uppercase">Auto-Populate Cut</button>
+            <button onclick="resetCutToAuto(activeCutKey)" class="gold-outline-btn rounded-lg px-3 py-1.5 text-[11px] uppercase">Reset to Tally Auto</button>
+          </div>
+        </div>
+        <div class="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <button data-cut="top20" onclick="selectCutTab('top20')" class="cut-tab-btn gold-outline-btn active rounded-xl py-2.5 px-3 text-xs uppercase">TOP 20</button>
+          <button data-cut="top10" onclick="selectCutTab('top10')" class="cut-tab-btn gold-outline-btn rounded-xl py-2.5 px-3 text-xs uppercase">TOP 10</button>
+          <button data-cut="top5" onclick="selectCutTab('top5')" class="cut-tab-btn gold-outline-btn rounded-xl py-2.5 px-3 text-xs uppercase">TOP 5</button>
+          <button data-cut="top5Finalists" onclick="selectCutTab('top5Finalists')" class="cut-tab-btn gold-outline-btn rounded-xl py-2.5 px-3 text-xs uppercase">TOP 5 FINALISTS</button>
+        </div>
+        <div class="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+          <div id="cut-status-summary" class="text-gold-light"></div>
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <button id="toggle-all-pool-btn" onclick="toggleCutPoolScope()" class="gold-outline-btn rounded-lg px-3 py-1.5 text-[11px] uppercase">Show All 50 Pool</button>
+            <input id="cut-search-input" type="text" oninput="renderTopCutsPage()" placeholder="Filter candidate # or country..." class="gold-input rounded-lg px-3 py-1.5 text-xs flex-1 sm:w-60" />
+          </div>
+        </div>
+        <div id="cut-selected-grid" class="mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"></div>
+        <div class="mt-5 overflow-x-auto rounded-xl border border-gold/30">
+          <table class="w-full border-collapse compact-tally-table">
+            <thead>
+              <tr class="bg-black/80 border-b border-gold/50 text-gold-light uppercase text-[10px]">
+                <th class="text-center w-14">Tally</th>
+                <th class="text-center w-16">Cand #</th>
+                <th class="text-left">Country</th>
+                <th class="text-center">Overall</th>
+                <th class="text-center">Source</th>
+                <th class="text-center w-28">Advancement</th>
+              </tr>
+            </thead>
+            <tbody id="cut-selector-tbody" class="divide-y divide-gold/15 bg-charcoal"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 4: HEADSHOT ROSTER -->
+    <section id="page-4" class="hidden space-y-5">
+      <div class="gold-card rounded-2xl p-4 sm:p-6 text-center">
+        <h2 class="font-serif text-xl sm:text-2xl font-bold tracking-[0.18em] gold-text-gradient uppercase">HEADSHOT ROSTER</h2>
+        <p class="mt-1 text-xs text-neutral-400">50 Candidates · 3:4 Portrait · Country, Name, Bio, Advocacy &amp; Age</p>
+      </div>
+      <div id="roster-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4"></div>
+    </section>
+
+    <!-- PAGE 5: CLOSED DOOR INTERVIEW (7 JUDGES, SEPARATE QUESTION & ANSWER) -->
+    <section id="page-5" class="hidden space-y-6">
+      <div class="gold-card rounded-2xl p-4 sm:p-6">
+        <h2 class="font-serif text-xl sm:text-2xl font-bold tracking-[0.16em] gold-text-gradient uppercase">CLOSED DOOR INTERVIEW</h2>
+        <p class="mt-1 text-xs text-neutral-400">
+          Separate 7-judge panel. Each candidate has an independent <strong>Question</strong> box and a completely separate <strong>Answer</strong> box (20% weight in Official Tally).
+        </p>
+      </div>
+
+      <section class="gold-card rounded-2xl p-4 sm:p-6">
+        <h3 class="font-serif text-base font-bold tracking-wider gold-text-gradient uppercase pb-3 border-b border-gold/30">
+          Closed Door Judges (7 Editable Judges)
+        </h3>
+        <div id="cd-judges-grid" class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+      </section>
+
+      <!-- AUTO-SCORE ALL 7 JUDGES (CLOSED DOOR INTERVIEW) -->
+      <section class="gold-card rounded-2xl p-4 sm:p-6">
+        <h3 class="font-serif text-base sm:text-lg font-bold tracking-wider gold-text-gradient uppercase pb-3 border-b border-gold/30">
+          Auto-Score All 7 Judges (Closed Door Interview · 50% High-Score Rule)
+        </h3>
+        <div class="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+          <div class="overflow-x-auto rounded-xl border border-gold/30 bg-black/40">
+            <table class="w-full text-left border-collapse compact-tally-table">
+              <thead>
+                <tr class="border-b border-gold/30 text-gold-light uppercase bg-black/60">
+                  <th>Scoring Setting</th>
+                  <th class="text-right">Value</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gold/15">
+                <tr><td class="text-neutral-300">High-Score Chance</td><td class="text-right font-semibold text-gold-light">50%</td></tr>
+                <tr><td class="text-neutral-300">High Range</td><td class="text-right font-semibold text-emerald-400">85–99</td></tr>
+                <tr><td class="text-neutral-300">Normal / Low Range</td><td class="text-right font-semibold text-amber-300">58–84</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="rounded-xl border border-gold/30 bg-black/40 p-4 space-y-3">
+            <div class="text-[11px] uppercase tracking-wider text-gold-light/80 font-semibold">Current Candidate · Closed Door Interview</div>
+            <div class="flex flex-col sm:flex-row gap-2.5">
+              <select id="cd-auto-score-candidate-select" class="gold-input rounded-lg px-3 py-2 text-xs flex-1"></select>
+              <div class="px-3 py-2 rounded-lg border border-gold/40 bg-onyx text-gold-light text-xs font-semibold flex items-center justify-center whitespace-nowrap">CLOSED DOOR (7 JUDGES)</div>
+            </div>
+            <button onclick="handleClosedDoorAutoScoreClick()" class="gold-btn w-full rounded-xl py-2.5 px-4 text-xs uppercase">🎲 Auto-Score All Judges</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="cd-cards-grid" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
+    </section>
+  </main>
+
+  <!-- EDIT MODAL -->
+  <div id="edit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4">
+    <div class="gold-card rounded-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto p-5 sm:p-6 relative">
+      <button onclick="closeEditModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full border border-gold/40 text-gold-light">✕</button>
+      <h3 class="font-serif text-lg font-bold tracking-wider gold-text-gradient uppercase">Update Candidate <span id="modal-cand-num">#01</span></h3>
+      <form id="edit-candidate-form" onsubmit="saveCandidateModal(event)" class="mt-4 space-y-3">
+        <input type="hidden" id="modal-cand-index" />
+        <div class="flex gap-4 items-center bg-black/40 border border-gold/25 rounded-xl p-3">
+          <div class="w-24 shrink-0 rounded-lg overflow-hidden border border-gold/50">
+            <div class="portrait-3-4" id="modal-photo-preview-box"></div>
+          </div>
+          <div class="flex-1 space-y-2">
+            <label class="block text-[11px] uppercase tracking-wider text-gold-light">Headshot Photo (3:4)</label>
+            <input type="file" id="modal-photo-input" accept="image/*" onchange="handleModalPhotoSelect(event)" class="block w-full text-xs text-neutral-300" />
+            <button type="button" onclick="clearModalPhoto()" class="text-[11px] text-red-400 hover:underline">Remove current photo</button>
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] uppercase text-gold-light mb-1">Country</label>
+          <input type="text" id="modal-country" class="gold-input w-full rounded-lg px-3 py-2 text-xs" />
+        </div>
+        <div>
+          <label class="block text-[11px] uppercase text-gold-light mb-1">Name</label>
+          <input type="text" id="modal-name" class="gold-input w-full rounded-lg px-3 py-2 text-xs" />
+        </div>
+        <div>
+          <label class="block text-[11px] uppercase text-gold-light mb-1">Age</label>
+          <input type="number" id="modal-age" min="15" max="99" class="gold-input w-full rounded-lg px-3 py-2 text-xs" />
+        </div>
+        <div>
+          <label class="block text-[11px] uppercase text-gold-light mb-1">Bio</label>
+          <textarea id="modal-bio" rows="3" class="qa-textarea rounded-lg px-3 py-2 text-xs"></textarea>
+        </div>
+        <div>
+          <label class="block text-[11px] uppercase text-gold-light mb-1">Advocacy</label>
+          <textarea id="modal-advocacy" rows="3" class="qa-textarea rounded-lg px-3 py-2 text-xs"></textarea>
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeEditModal()" class="gold-outline-btn rounded-lg px-4 py-2 text-xs uppercase">Cancel</button>
+          <button id="modal-save-btn" type="submit" class="gold-btn rounded-lg px-5 py-2 text-xs uppercase">Save &amp; Sync</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- CONFIRM MODAL -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="gold-card rounded-2xl w-full max-w-md p-5 space-y-4">
+      <h3 class="font-serif text-lg font-bold gold-text-gradient uppercase">Overwrite Existing Scores?</h3>
+      <p id="confirm-modal-text" class="text-xs text-neutral-300"></p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeConfirmModal()" class="gold-outline-btn rounded-lg px-4 py-2 text-xs uppercase">Cancel</button>
+        <button id="confirm-modal-ok" class="gold-btn rounded-lg px-5 py-2 text-xs uppercase">Yes, Auto-Score</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    const SUPABASE_URL = 'https://xullycxnglqdnxgbbsdr.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_yRRcumiJQesUyr6jBMecbg_w6ANkhgt';
+    const STORAGE_BUCKET = 'candidate-photos';
+    const supabaseClient = (window.supabase && SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY)
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+      : null;
+
+    const DB_KEY = 'pageant_selection_committee_db_v3';
+    const NUM_CANDIDATES = 50;
+    const NUM_JUDGES = 5;
+    const NUM_CD_JUDGES = 7;
+
+    const CATEGORIES = [
+      { key: 'swimsuit', label: 'SWIMSUIT', short: 'Swimsuit' },
+      { key: 'gown', label: 'EVENING GOWN', short: 'Evening Gown' },
+      { key: 'semiQA', label: 'SEMI-FINAL Q&A', short: 'Semi-Final Q&A' },
+      { key: 'finalQA', label: 'FINAL Q&A', short: 'Final Q&A' }
+    ];
+
+    const CUT_CONFIG = [
+      { key: 'top20', label: 'TOP 20', limit: 20, prevKey: null },
+      { key: 'top10', label: 'TOP 10', limit: 10, prevKey: 'top20' },
+      { key: 'top5', label: 'TOP 5', limit: 5, prevKey: 'top10' },
+      { key: 'top5Finalists', label: 'TOP 5 FINALISTS', limit: 5, prevKey: 'top5' }
+    ];
+
+    let activePage = 1;
+    let activeCategory = 'swimsuit';
+    let activeCutKey = 'top20';
+    let showAllCutPool = false;
+    let modalTempPhoto = null;
+    let modalSelectedFile = null;
+    let pendingAutoScoreAction = null;
+
+    function createEmptyScores() {
+      return {
+        swimsuit: ['', '', '', '', ''],
+        gown: ['', '', '', '', ''],
+        semiQA: ['', '', '', '', ''],
+        finalQA: ['', '', '', '', '']
+      };
+    }
+
+    function createEmptyCategoryPhotos() {
+      return { swimsuit: '', gown: '' };
+    }
+
+    function createEmptyQaResponses() {
+      return {
+        semiQA: { question: '', answer: '' },
+        finalQA: { question: '', answer: '' }
+      };
+    }
+
+    function createEmptyClosedDoor() {
+      return { question: '', answer: '', scores: ['', '', '', '', '', '', ''] };
+    }
+
+    function createEmptyAdvancements() {
+      return {
+        top20: { ids: [], manualOverride: false },
+        top10: { ids: [], manualOverride: false },
+        top5: { ids: [], manualOverride: false },
+        top5Finalists: { ids: [], manualOverride: false }
+      };
+    }
+
+    function normalizeScores(raw) {
+      const base = createEmptyScores();
+      if (!raw || typeof raw !== 'object') return base;
+      const map = { swimsuit: 'swimsuit', gown: 'gown', evening_gown: 'gown', semiQA: 'semiQA', semi_final_qa: 'semiQA', finalQA: 'finalQA', final_qa: 'finalQA' };
+      Object.entries(raw).forEach(([k, arr]) => {
+        const t = map[k];
+        if (!t || !Array.isArray(arr)) return;
+        base[t] = [0, 1, 2, 3, 4].map(i => (arr[i] === null || arr[i] === undefined ? '' : arr[i]));
+      });
+      return base;
+    }
+
+    function normalizeCategoryPhotos(raw) {
+      const base = createEmptyCategoryPhotos();
+      if (!raw || typeof raw !== 'object') return base;
+      base.swimsuit = raw.swimsuit || '';
+      base.gown = raw.gown || raw.evening_gown || '';
+      return base;
+    }
+
+    function normalizeQaResponses(raw) {
+      const base = createEmptyQaResponses();
+      if (!raw || typeof raw !== 'object') return base;
+      ['semiQA', 'finalQA'].forEach(k => {
+        const item = raw[k];
+        if (item && typeof item === 'object') {
+          base[k] = { question: item.question || '', answer: item.answer || '' };
+        }
+      });
+      return base;
+    }
+
+    function normalizeClosedDoor(raw) {
+      const base = createEmptyClosedDoor();
+      if (!raw || typeof raw !== 'object') return base;
+      base.question = raw.question || '';
+      base.answer = raw.answer || '';
+      if (Array.isArray(raw.scores)) {
+        base.scores = Array.from({ length: NUM_CD_JUDGES }, (_, i) =>
+          raw.scores[i] === null || raw.scores[i] === undefined ? '' : raw.scores[i]
+        );
+      }
+      return base;
+    }
+
+    function normalizeAdvancements(raw) {
+      const base = createEmptyAdvancements();
+      if (!raw || typeof raw !== 'object') return base;
+      CUT_CONFIG.forEach(cfg => {
+        const entry = raw[cfg.key];
+        if (entry && typeof entry === 'object') {
+          const ids = Array.isArray(entry.ids)
+            ? [...new Set(entry.ids.map(n => Number(n)).filter(n => n >= 1 && n <= NUM_CANDIDATES))].slice(0, cfg.limit)
+            : [];
+          base[cfg.key] = { ids, manualOverride: Boolean(entry.manualOverride) };
+        }
+      });
+      return base;
+    }
+
+    function createEmptyDatabase() {
+      const candidates = [];
+      for (let i = 1; i <= NUM_CANDIDATES; i++) {
+        candidates.push({
+          id: i,
+          country: '',
+          name: '',
+          bio: '',
+          advocacy: '',
+          age: '',
+          photo: '',
+          categoryPhotos: createEmptyCategoryPhotos(),
+          scores: createEmptyScores(),
+          qaResponses: createEmptyQaResponses(),
+          closedDoor: createEmptyClosedDoor()
+        });
+      }
+      return {
+        judges: ['', '', '', '', ''],
+        closedDoorJudges: ['', '', '', '', '', '', ''],
+        advancements: createEmptyAdvancements(),
+        candidates
+      };
+    }
+
+    function loadFromLocalStorage() {
+      try {
+        const raw = localStorage.getItem(DB_KEY);
+        if (!raw) return createEmptyDatabase();
+        const p = JSON.parse(raw);
+        const candidates = [];
+        for (let i = 1; i <= NUM_CANDIDATES; i++) {
+          const found = Array.isArray(p.candidates) ? (p.candidates.find(c => Number(c.id) === i) || p.candidates[i - 1]) : null;
+          candidates.push({
+            id: i,
+            country: found?.country || '',
+            name: found?.name || '',
+            bio: found?.bio || '',
+            advocacy: found?.advocacy || '',
+            age: found?.age || '',
+            photo: found?.photo || '',
+            categoryPhotos: normalizeCategoryPhotos(found?.categoryPhotos || found?.category_photos),
+            scores: normalizeScores(found?.scores),
+            qaResponses: normalizeQaResponses(found?.qaResponses),
+            closedDoor: normalizeClosedDoor(found?.closedDoor)
+          });
+        }
+        return {
+          judges: Array.from({ length: NUM_JUDGES }, (_, i) => (p.judges?.[i] || '')),
+          closedDoorJudges: Array.from({ length: NUM_CD_JUDGES }, (_, i) => (p.closedDoorJudges?.[i] || '')),
+          advancements: normalizeAdvancements(p.advancements),
+          candidates
+        };
+      } catch (_) {
+        return createEmptyDatabase();
+      }
+    }
+
+    let db = loadFromLocalStorage();
+
+    function saveToLocalStorage() {
+      try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (_) {}
+    }
+
+    const syncQueue = {
+      candidates: new Map(),
+      dirtyIds: new Set(),
+      settingsDirty: false,
+      flushing: false,
+      lastLocalWriteAt: new Map(),
+      lastErrorToastAt: 0
+    };
+    let syncFlushTimer = null;
+
+    function setSyncStatus(mode) {
+      const cls = { local: 'bg-amber-400', syncing: 'bg-sky-400 animate-pulse', live: 'bg-emerald-400' };
+      const txt = { local: 'Local Only', syncing: 'Syncing...', live: 'Supabase Live' };
+      ['mobile', 'desktop'].forEach(s => {
+        const d = document.getElementById(`sync-dot-${s}`);
+        const l = document.getElementById(`sync-label-${s}`);
+        if (d) d.className = `w-2 h-2 rounded-full ${cls[mode] || cls.local}`;
+        if (l) l.textContent = txt[mode] || txt.local;
+      });
+    }
+
+    function enqueueCandidateSync(candidate) {
+      saveToLocalStorage();
+      syncQueue.lastLocalWriteAt.set(candidate.id, Date.now());
+      syncQueue.dirtyIds.add(candidate.id);
+      syncQueue.candidates.set(candidate.id, JSON.parse(JSON.stringify(candidate)));
+      scheduleSyncFlush(220);
+    }
+
+    function enqueueSettingsSync() {
+      saveToLocalStorage();
+      syncQueue.settingsDirty = true;
+      scheduleSyncFlush(220);
+    }
+
+    function scheduleSyncFlush(delay = 300) {
+      clearTimeout(syncFlushTimer);
+      syncFlushTimer = setTimeout(flushSyncQueue, delay);
+    }
+
+    async function withRetry(fn, retries = 3) {
+      let lastErr;
+      for (let i = 0; i <= retries; i++) {
+        try {
+          const res = await fn();
+          if (res && res.error) throw res.error;
+          return res;
+        } catch (err) {
+          lastErr = err;
+          if (i < retries) await new Promise(r => setTimeout(r, 350 * Math.pow(2, i)));
+        }
+      }
+      throw lastErr;
+    }
+
+    async function flushSyncQueue() {
+      if (!supabaseClient) return setSyncStatus('local');
+      if (syncQueue.flushing) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return setSyncStatus('local');
+
+      syncQueue.flushing = true;
+      setSyncStatus('syncing');
+
+      try {
+        if (syncQueue.settingsDirty) {
+          const fullPayload = {
+            id: 1,
+            judges: db.judges,
+            advancements: db.advancements,
+            closed_door_judges: db.closedDoorJudges,
+            updated_at: new Date().toISOString()
+          };
+          try {
+            await withRetry(() => supabaseClient.from('pageant_settings').upsert(fullPayload, { onConflict: 'id' }));
+          } catch (_) {
+            await withRetry(() => supabaseClient.from('pageant_settings').upsert({
+              id: 1,
+              judges: db.judges,
+              updated_at: new Date().toISOString()
+            }, { onConflict: 'id' }));
+          }
+          syncQueue.settingsDirty = false;
+        }
+
+        if (syncQueue.candidates.size > 0) {
+          const batch = Array.from(syncQueue.candidates.values()).map(c => ({
+            id: c.id,
+            country: c.country || '',
+            name: c.name || '',
+            bio: c.bio || '',
+            advocacy: c.advocacy || '',
+            age: c.age ? String(c.age) : '',
+            photo_url: c.photo || '',
+            category_photos: c.categoryPhotos || createEmptyCategoryPhotos(),
+            scores: c.scores,
+            qa_responses: c.qaResponses,
+            closed_door: c.closedDoor,
+            updated_at: new Date().toISOString()
+          }));
+          let usedFallback = false;
+          try {
+            await withRetry(() => supabaseClient.from('candidates').upsert(batch, { onConflict: 'id' }));
+          } catch (fullErr) {
+            usedFallback = true;
+            console.warn('Full candidates upsert failed, trying slim fallback:', fullErr);
+            const slim = batch.map(({ qa_responses, closed_door, category_photos, name, ...rest }) => rest);
+            await withRetry(() => supabaseClient.from('candidates').upsert(slim, { onConflict: 'id' }));
+            const now = Date.now();
+            if (now - syncQueue.lastErrorToastAt > 8000) {
+              syncQueue.lastErrorToastAt = now;
+              showToast('Babala: Walang closed_door/qa_responses column sa Supabase. Naka-save ito sa browser.', true);
+            }
+          }
+          const syncedIds = batch.map(b => b.id);
+          syncedIds.forEach(id => syncQueue.candidates.delete(id));
+          if (!usedFallback) {
+            syncedIds.forEach(id => syncQueue.dirtyIds.delete(id));
+          }
+        }
+
+        setSyncStatus('live');
+      } catch (err) {
+        console.error('Sync flush error:', err);
+        setSyncStatus('local');
+        const now = Date.now();
+        if (now - syncQueue.lastErrorToastAt > 8000) {
+          syncQueue.lastErrorToastAt = now;
+          showToast(`Sync error: ${err?.message || 'check Supabase table/RLS'}`, true);
+        }
+        scheduleSyncFlush(3000);
+      } finally {
+        syncQueue.flushing = false;
+      }
+    }
+
+    function compressImageToJpeg(file, maxWidth = 900, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const objectUrl = URL.createObjectURL(file);
+        img.onload = () => {
+          try {
+            const scale = Math.min(1, maxWidth / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            canvas.toBlob(blob => {
+              URL.revokeObjectURL(objectUrl);
+              if (!blob) return reject(new Error('Canvas blob failed'));
+              resolve({ blob, dataUrl });
+            }, 'image/jpeg', quality);
+          } catch (err) {
+            URL.revokeObjectURL(objectUrl);
+            reject(err);
+          }
+        };
+        img.onerror = err => {
+          URL.revokeObjectURL(objectUrl);
+          reject(err);
+        };
+        img.src = objectUrl;
+      });
+    }
+
+    async function uploadCandidatePhoto(candidateId, file, prefix = 'candidate') {
+      if (!file) return { url: null, error: 'No file selected' };
+      let uploadBlob = file;
+      let fallbackDataUrl = '';
+      try {
+        const compressed = await compressImageToJpeg(file);
+        uploadBlob = compressed.blob;
+        fallbackDataUrl = compressed.dataUrl;
+      } catch (_) {}
+
+      if (!supabaseClient) {
+        return { url: fallbackDataUrl || null, error: 'Supabase unavailable (saved locally)' };
+      }
+
+      setSyncStatus('syncing');
+      try {
+        const safePrefix = String(prefix || 'candidate').replace(/[^a-zA-Z0-9_-]/g, '');
+        const filePath = `${safePrefix}_${candidateId}_${Date.now()}.jpg`;
+        const { error } = await supabaseClient.storage
+          .from(STORAGE_BUCKET)
+          .upload(filePath, uploadBlob, { contentType: 'image/jpeg', upsert: true });
+        if (error) throw error;
+        const { data } = supabaseClient.storage.from(STORAGE_BUCKET).getPublicUrl(filePath);
+        setSyncStatus('live');
+        return { url: data?.publicUrl || fallbackDataUrl, error: null };
+      } catch (err) {
+        console.error('Photo upload error:', err);
+        setSyncStatus('local');
+        return { url: fallbackDataUrl || null, error: err?.message || 'Storage upload blocked' };
+      }
+    }
+
+    async function loadFromSupabase() {
+      if (!supabaseClient) return setSyncStatus('local');
+      setSyncStatus('syncing');
+      try {
+        const { data: settings } = await supabaseClient.from('pageant_settings').select('*').eq('id', 1).maybeSingle();
+        if (settings) {
+          if (Array.isArray(settings.judges)) db.judges = Array.from({ length: NUM_JUDGES }, (_, i) => settings.judges[i] || '');
+          if (Array.isArray(settings.closed_door_judges)) db.closedDoorJudges = Array.from({ length: NUM_CD_JUDGES }, (_, i) => settings.closed_door_judges[i] || '');
+          if (settings.advancements) db.advancements = normalizeAdvancements(settings.advancements);
+        }
+        const { data: rows } = await supabaseClient.from('candidates').select('*').order('id', { ascending: true });
+        if (Array.isArray(rows) && rows.length > 0) {
+          rows.forEach(row => {
+            const idx = db.candidates.findIndex(c => c.id === Number(row.id));
+            if (idx !== -1) {
+              const existing = db.candidates[idx];
+              const isDirty = syncQueue.dirtyIds.has(Number(row.id)) || syncQueue.candidates.has(Number(row.id));
+              const remoteCatPhotos = normalizeCategoryPhotos(row.category_photos);
+              db.candidates[idx] = {
+                id: Number(row.id),
+                country: isDirty ? existing.country : (row.country || ''),
+                name: isDirty ? existing.name : (row.name || existing.name || ''),
+                bio: isDirty ? existing.bio : (row.bio || ''),
+                advocacy: isDirty ? existing.advocacy : (row.advocacy || ''),
+                age: isDirty ? existing.age : (row.age || ''),
+                photo: isDirty ? existing.photo : (row.photo_url || ''),
+                categoryPhotos: {
+                  swimsuit: isDirty ? (existing.categoryPhotos?.swimsuit || '') : (remoteCatPhotos.swimsuit || existing.categoryPhotos?.swimsuit || ''),
+                  gown: isDirty ? (existing.categoryPhotos?.gown || '') : (remoteCatPhotos.gown || existing.categoryPhotos?.gown || '')
+                },
+                scores: isDirty ? existing.scores : normalizeScores(row.scores),
+                qaResponses: isDirty ? existing.qaResponses : mergeQaResponsesSafe(existing.qaResponses, row.qa_responses),
+                closedDoor: isDirty ? existing.closedDoor : mergeClosedDoorSafe(existing.closedDoor, row.closed_door)
+              };
+            }
+          });
+        }
+        deriveAdvancementsFromTally();
+        saveToLocalStorage();
+        if (!((activePage === 5 && isEditingInside('cd-cards-grid')) ||
+              (activePage === 1 && isEditingInside('sc-cards-grid')))) {
+          renderAll();
+        }
+        setSyncStatus('live');
+      } catch (err) {
+        console.error('Load error:', err);
+        setSyncStatus('local');
+      }
+    }
+
+    function isEditingInside(containerId) {
+      const container = document.getElementById(containerId);
+      const active = document.activeElement;
+      return Boolean(container && active && container.contains(active) && /INPUT|TEXTAREA/.test(active.tagName));
+    }
+
+    function mergeClosedDoorSafe(localCd, remoteCd) {
+      const loc = normalizeClosedDoor(localCd);
+      const rem = normalizeClosedDoor(remoteCd);
+      return {
+        question: rem.question !== '' ? rem.question : loc.question,
+        answer: rem.answer !== '' ? rem.answer : loc.answer,
+        scores: rem.scores.map((v, i) => (v !== '' && v !== null && v !== undefined ? v : loc.scores[i]))
+      };
+    }
+
+    function mergeQaResponsesSafe(localQa, remoteQa) {
+      const loc = normalizeQaResponses(localQa);
+      const rem = normalizeQaResponses(remoteQa);
+      return {
+        semiQA: {
+          question: rem.semiQA.question !== '' ? rem.semiQA.question : loc.semiQA.question,
+          answer: rem.semiQA.answer !== '' ? rem.semiQA.answer : loc.semiQA.answer
+        },
+        finalQA: {
+          question: rem.finalQA.question !== '' ? rem.finalQA.question : loc.finalQA.question,
+          answer: rem.finalQA.answer !== '' ? rem.finalQA.answer : loc.finalQA.answer
+        }
+      };
+    }
+
+    function subscribeToRealtime() {
+      if (!supabaseClient) return;
+      supabaseClient
+        .channel('pageant-live-v3')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'candidates' }, payload => {
+          const row = payload.new;
+          if (!row || row.id === undefined) return;
+          const id = Number(row.id);
+          if (Date.now() - (syncQueue.lastLocalWriteAt.get(id) || 0) < 2500) return;
+          if (syncQueue.dirtyIds.has(id) || syncQueue.candidates.has(id)) return;
+          const idx = db.candidates.findIndex(c => c.id === id);
+          if (idx !== -1) {
+            const existing = db.candidates[idx];
+            const remoteCatPhotos = normalizeCategoryPhotos(row.category_photos);
+            db.candidates[idx] = {
+              id,
+              country: row.country || '',
+              name: row.name || existing.name || '',
+              bio: row.bio || '',
+              advocacy: row.advocacy || '',
+              age: row.age || '',
+              photo: row.photo_url || '',
+              categoryPhotos: {
+                swimsuit: remoteCatPhotos.swimsuit || existing.categoryPhotos?.swimsuit || '',
+                gown: remoteCatPhotos.gown || existing.categoryPhotos?.gown || ''
+              },
+              scores: normalizeScores(row.scores),
+              qaResponses: mergeQaResponsesSafe(existing.qaResponses, row.qa_responses),
+              closedDoor: mergeClosedDoorSafe(existing.closedDoor, row.closed_door)
+            };
+            deriveAdvancementsFromTally();
+            saveToLocalStorage();
+            if ((activePage === 5 && isEditingInside('cd-cards-grid')) ||
+                (activePage === 1 && isEditingInside('sc-cards-grid'))) {
+              setSyncStatus('live');
+              return;
+            }
+            renderAll();
+            setSyncStatus('live');
+          }
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'pageant_settings' }, payload => {
+          const row = payload.new;
+          if (!row) return;
+          if (Array.isArray(row.judges)) db.judges = Array.from({ length: NUM_JUDGES }, (_, i) => row.judges[i] || '');
+          if (Array.isArray(row.closed_door_judges)) db.closedDoorJudges = Array.from({ length: NUM_CD_JUDGES }, (_, i) => row.closed_door_judges[i] || '');
+          if (row.advancements) db.advancements = normalizeAdvancements(row.advancements);
+          saveToLocalStorage();
+          if ((activePage === 5 && isEditingInside('cd-cards-grid')) ||
+              (activePage === 1 && isEditingInside('sc-cards-grid'))) {
+            setSyncStatus('live');
+            return;
+          }
+          renderAll();
+          setSyncStatus('live');
+        })
+        .subscribe(status => { if (status === 'SUBSCRIBED') setSyncStatus('live'); });
+    }
+
+    window.addEventListener('online', () => flushSyncQueue());
+
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    function escapeHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function getCategoryInfo(k) { return CATEGORIES.find(c => c.key === k) || CATEGORIES[0]; }
+
+    function calcAvg(arr) {
+      if (!Array.isArray(arr)) return null;
+      const nums = arr.map(v => (v === '' || v === null || v === undefined ? NaN : parseFloat(v))).filter(n => !Number.isNaN(n));
+      return nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null;
+    }
+
+    function getRankedCandidates() {
+      const rows = db.candidates.map(cand => {
+        const s = calcAvg(cand.scores.swimsuit);
+        const g = calcAvg(cand.scores.gown);
+        const sq = calcAvg(cand.scores.semiQA);
+        const fq = calcAvg(cand.scores.finalQA);
+        const cd = calcAvg(cand.closedDoor?.scores);
+        const vals = [s, g, sq, fq, cd];
+        const hasAny = vals.some(v => v !== null);
+        const overall = hasAny ? vals.reduce((acc, v) => acc + (v ?? 0) * 0.2, 0) : null;
+        const sum = vals.reduce((acc, v) => acc + (v ?? 0), 0);
+        return { cand, s, g, sq, fq, cd, overall, sum };
+      });
+      rows.sort((a, b) => {
+        if (a.overall === null && b.overall === null) return a.cand.id - b.cand.id;
+        if (a.overall === null) return 1;
+        if (b.overall === null) return -1;
+        if (b.overall !== a.overall) return b.overall - a.overall;
+        if (b.sum !== a.sum) return b.sum - a.sum;
+        return a.cand.id - b.cand.id;
+      });
+      return rows;
+    }
+
+    function deriveAdvancementsFromTally() {
+      const rankedIds = getRankedCandidates().map(r => r.cand.id);
+      let pool = rankedIds;
+      CUT_CONFIG.forEach(cfg => {
+        const entry = db.advancements[cfg.key] || { ids: [], manualOverride: false };
+        if (!entry.manualOverride) {
+          const nextIds = pool.slice(0, cfg.limit);
+          db.advancements[cfg.key] = { ids: nextIds, manualOverride: false };
+          pool = nextIds;
+        } else {
+          const capped = [...new Set(entry.ids)].slice(0, cfg.limit);
+          db.advancements[cfg.key] = { ids: capped, manualOverride: true };
+          pool = capped.length ? capped : pool.slice(0, cfg.limit);
+        }
+      });
+    }
+
+    function getCutStatusForCandidate(id) {
+      if (db.advancements.top5Finalists.ids.includes(id)) return 'FINAL 5';
+      if (db.advancements.top5.ids.includes(id)) return 'TOP 5';
+      if (db.advancements.top10.ids.includes(id)) return 'TOP 10';
+      if (db.advancements.top20.ids.includes(id)) return 'TOP 20';
+      return '—';
+    }
+
+    function showToast(msg, isErr = false) {
+      const c = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = `toast-anim px-4 py-2.5 rounded-xl border text-xs shadow-xl pointer-events-auto ${isErr ? 'bg-red-950/95 border-red-500 text-red-200' : 'bg-onyx/95 border-gold text-gold-light'}`;
+      el.textContent = msg;
+      c.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 2400);
+    }
+
+    function renderPortrait(photo, id, label = 'Portrait 3:4') {
+      if (photo) return `<img src="${escapeHtml(photo)}" alt="Candidate #${pad2(id)}" loading="lazy" onerror="this.style.display='none'" />`;
+      return `<div class="w-full h-full flex flex-col items-center justify-center p-4 text-center text-gold-light/45 text-[10px] uppercase tracking-widest">${escapeHtml(label)}<br/><span class="text-neutral-600 mt-1">#${pad2(id)}</span></div>`;
+    }
+
+    function switchPage(p) {
+      activePage = p;
+      [1, 2, 3, 4, 5].forEach(i => {
+        document.getElementById(`page-${i}`)?.classList.toggle('hidden', i !== p);
+        document.getElementById(`nav-page-${i}`)?.classList.toggle('active', i === p);
+      });
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderAll() {
+      if (activePage === 1) renderPage1();
+      if (activePage === 2) renderTallyTable();
+      if (activePage === 3) renderTopCutsPage();
+      if (activePage === 4) renderRosterPage();
+      if (activePage === 5) renderClosedDoorPage();
+    }
+
+    function selectCategory(catKey) {
+      activeCategory = catKey;
+      document.querySelectorAll('.cat-btn').forEach(b => b.classList.toggle('active', b.dataset.cat === catKey));
+      const info = getCategoryInfo(catKey);
+      document.getElementById('active-cat-label').textContent = `${info.label} (20%)`;
+      document.getElementById('auto-score-cat-badge').textContent = info.label;
+      renderSelectionCards();
+    }
+
+    function renderPage1() {
+      renderSelectionCards();
+      renderJudgeTable();
+      renderAutoScoreDropdown();
+    }
+
+    function renderSelectionCards() {
+      const grid = document.getElementById('sc-cards-grid');
+      const isQA = activeCategory === 'semiQA' || activeCategory === 'finalQA';
+      const supportsPhoto = activeCategory === 'swimsuit' || activeCategory === 'gown';
+      const catInfo = getCategoryInfo(activeCategory);
+
+      grid.innerHTML = db.candidates.map((cand, cIdx) => {
+        const scores = cand.scores[activeCategory] || ['', '', '', '', ''];
+        const qa = cand.qaResponses?.[activeCategory] || { question: '', answer: '' };
+        const catPhoto = supportsPhoto ? (cand.categoryPhotos?.[activeCategory] || '') : '';
+        const cardPhoto = supportsPhoto ? catPhoto : (cand.photo || '');
+        const emptyLabel = supportsPhoto ? `${catInfo.short} Photo (Blank)` : 'Portrait 3:4';
+
+        const judgesHtml = [0, 1, 2, 3, 4].map(jIdx => `
+          <div class="flex items-center gap-1.5">
+            <input type="text" data-j-idx="${jIdx}" value="${escapeHtml(db.judges[jIdx] || '')}" placeholder="Judge ${jIdx + 1}"
+              oninput="updateJudgeName(${jIdx}, this.value, this)" class="gold-input judge-name-input rounded-md px-2 py-1 text-[11px] flex-1 min-w-0" />
+            <input type="number" min="0" max="100" step="0.01" value="${scores[jIdx] ?? ''}" placeholder="—"
+              oninput="updateScore(${cIdx}, '${activeCategory}', ${jIdx}, this.value)" class="gold-input rounded-md px-1.5 py-1 text-[11px] font-semibold text-gold-light text-center w-14 shrink-0" />
+          </div>
+        `).join('');
+
+        const photoUploadHtml = supportsPhoto ? `
+          <div class="rounded-lg border border-gold/30 bg-black/50 p-2 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <label class="block text-[9px] uppercase tracking-widest text-gold font-semibold">
+                Upload ${catInfo.short} Photo
+              </label>
+              ${catPhoto ? `<button type="button" onclick="clearCategoryPhoto(${cIdx}, '${activeCategory}')" class="text-[9px] text-red-400 hover:underline uppercase">Remove</button>` : ''}
+            </div>
+            <input type="file" accept="image/*"
+              onchange="handleCategoryPhotoUpload(${cIdx}, '${activeCategory}', this)"
+              class="block w-full text-[10px] text-neutral-300 file:mr-2 file:py-1 file:px-2 file:rounded file:border file:border-gold/50 file:bg-onyx file:text-gold-light file:text-[10px] file:uppercase" />
+          </div>
+        ` : '';
+
+        const qaSeparateHtml = isQA ? `
+          <div class="space-y-2.5 pt-2 border-t border-gold/20">
+            <div class="rounded-lg border border-gold/30 bg-black/50 p-2">
+              <label class="block text-[9px] uppercase tracking-widest text-gold font-semibold mb-1">
+                Separate Question (${catInfo.short})
+              </label>
+              <textarea rows="2" placeholder="Enter question only..."
+                oninput="updateQaField(${cIdx}, '${activeCategory}', 'question', this.value)"
+                class="qa-textarea rounded-md px-2 py-1.5 text-[11px]">${escapeHtml(qa.question)}</textarea>
+            </div>
+            <div class="rounded-lg border border-gold/30 bg-black/50 p-2">
+              <label class="block text-[9px] uppercase tracking-widest text-gold-light font-semibold mb-1">
+                Separate Answer (${catInfo.short})
+              </label>
+              <textarea rows="3" placeholder="Enter candidate answer only..."
+                oninput="updateQaField(${cIdx}, '${activeCategory}', 'answer', this.value)"
+                class="qa-textarea rounded-md px-2 py-1.5 text-[11px]">${escapeHtml(qa.answer)}</textarea>
+            </div>
+          </div>
+        ` : '';
+
+        return `
+          <article class="gold-card rounded-2xl overflow-hidden flex flex-col">
+            <div class="px-3 py-2 bg-black/70 border-b border-gold/25 flex items-center justify-between">
+              <span class="font-serif text-xs font-bold text-gold">CANDIDATE #${pad2(cand.id)}</span>
+              <span class="text-[10px] text-neutral-300 truncate">${escapeHtml(cand.country || '—')}</span>
+            </div>
+            <div class="portrait-3-4 border-b border-gold/25">${renderPortrait(cardPhoto, cand.id, emptyLabel)}</div>
+            <div class="p-3 flex flex-col gap-2.5 flex-1 bg-charcoal">
+              ${photoUploadHtml}
+              <button onclick="handleCardUpdate(${cIdx})" class="gold-btn w-full rounded-lg py-1.5 text-[11px] uppercase tracking-widest">UPDATE</button>
+              <div class="space-y-1.5">${judgesHtml}</div>
+              ${qaSeparateHtml}
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    async function handleCategoryPhotoUpload(cIdx, catKey, inputEl) {
+      const file = inputEl?.files?.[0];
+      if (!file) return;
+      const c = db.candidates[cIdx];
+      c.categoryPhotos = c.categoryPhotos || createEmptyCategoryPhotos();
+      const catInfo = getCategoryInfo(catKey);
+      showToast(`Uploading ${catInfo.short} photo for #${pad2(c.id)}...`);
+      const res = await uploadCandidatePhoto(c.id, file, catKey);
+      if (res.url) {
+        c.categoryPhotos[catKey] = res.url;
+        enqueueCandidateSync(c);
+        await flushSyncQueue();
+        renderSelectionCards();
+        if (res.error) showToast(`${catInfo.short} photo saved locally (${res.error}).`, true);
+        else showToast(`${catInfo.short} photo uploaded & synced.`);
+      } else {
+        showToast(`${catInfo.short} upload failed: ${res.error || 'check bucket policy'}.`, true);
+      }
+      inputEl.value = '';
+    }
+
+    async function clearCategoryPhoto(cIdx, catKey) {
+      const c = db.candidates[cIdx];
+      c.categoryPhotos = c.categoryPhotos || createEmptyCategoryPhotos();
+      c.categoryPhotos[catKey] = '';
+      enqueueCandidateSync(c);
+      await flushSyncQueue();
+      renderSelectionCards();
+      showToast(`${getCategoryInfo(catKey).short} photo removed.`);
+    }
+
+    function renderJudgeTable() {
+      document.getElementById('judge-mgmt-tbody').innerHTML = [0, 1, 2, 3, 4].map(jIdx => `
+        <tr>
+          <td class="font-serif font-semibold text-gold-light">Judge ${jIdx + 1}</td>
+          <td><input type="text" data-j-idx="${jIdx}" value="${escapeHtml(db.judges[jIdx] || '')}" placeholder="Enter name for Judge ${jIdx + 1}" oninput="updateJudgeName(${jIdx}, this.value, this)" class="gold-input judge-name-input w-full rounded-lg px-3 py-1.5 text-xs" /></td>
+          <td class="text-center text-[10px] text-gold-light/80">${(db.judges[jIdx] || '').trim() ? 'Named' : 'Blank'}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderAutoScoreDropdown() {
+      const sel = document.getElementById('auto-score-candidate-select');
+      const prev = sel.value;
+      sel.innerHTML = db.candidates.map((c, i) => `<option value="${i}">Candidate #${pad2(c.id)}${c.country ? ' — ' + escapeHtml(c.country) : ''}</option>`).join('');
+      if (prev !== '') sel.value = prev;
+    }
+
+    function updateJudgeName(jIdx, val, src) {
+      db.judges[jIdx] = val;
+      document.querySelectorAll(`.judge-name-input[data-j-idx="${jIdx}"]`).forEach(el => { if (el !== src) el.value = val; });
+      enqueueSettingsSync();
+    }
+
+    function updateScore(cIdx, catKey, jIdx, raw) {
+      const c = db.candidates[cIdx];
+      if (raw === '') c.scores[catKey][jIdx] = '';
+      else {
+        let n = Math.max(0, Math.min(100, parseFloat(raw)));
+        c.scores[catKey][jIdx] = Number.isNaN(n) ? '' : Math.round(n * 100) / 100;
+      }
+      deriveAdvancementsFromTally();
+      enqueueCandidateSync(c);
+      enqueueSettingsSync();
+    }
+
+    function updateQaField(cIdx, catKey, field, val) {
+      const c = db.candidates[cIdx];
+      c.qaResponses[catKey] = c.qaResponses[catKey] || { question: '', answer: '' };
+      c.qaResponses[catKey][field] = val;
+      enqueueCandidateSync(c);
+    }
+
+    async function handleCardUpdate(cIdx) {
+      const c = db.candidates[cIdx];
+      enqueueSettingsSync();
+      enqueueCandidateSync(c);
+      await flushSyncQueue();
+      showToast(`Candidate #${pad2(c.id)} synced.`);
+    }
+
+    function handleAutoScoreClick() {
+      const cIdx = parseInt(document.getElementById('auto-score-candidate-select').value, 10) || 0;
+      const cand = db.candidates[cIdx];
+      const hasExisting = (cand.scores[activeCategory] || []).some(v => v !== '' && v !== null);
+      const run = async () => {
+        cand.scores[activeCategory] = Array.from({ length: NUM_JUDGES }, () =>
+          Math.random() < 0.5 ? Math.floor(Math.random() * 15) + 85 : Math.floor(Math.random() * 27) + 58
+        );
+        deriveAdvancementsFromTally();
+        renderSelectionCards();
+        enqueueCandidateSync(cand);
+        enqueueSettingsSync();
+        await flushSyncQueue();
+        showToast(`Auto-scored Candidate #${pad2(cand.id)}.`);
+      };
+      if (hasExisting) {
+        pendingAutoScoreAction = run;
+        document.getElementById('confirm-modal-text').textContent = `Replace existing scores for Candidate #${pad2(cand.id)} (${getCategoryInfo(activeCategory).short})?`;
+        document.getElementById('confirm-modal').classList.remove('hidden');
+        document.getElementById('confirm-modal').classList.add('flex');
+      } else run();
+    }
+
+    function closeConfirmModal() {
+      pendingAutoScoreAction = null;
+      document.getElementById('confirm-modal').classList.add('hidden');
+      document.getElementById('confirm-modal').classList.remove('flex');
+    }
+    document.getElementById('confirm-modal-ok').addEventListener('click', () => { const fn = pendingAutoScoreAction; closeConfirmModal(); if (fn) fn(); });
+
+    function renderTallyTable() {
+      deriveAdvancementsFromTally();
+      const rows = getRankedCandidates();
+      const fmt = v => (v === null ? '<span class="text-neutral-600">—</span>' : v.toFixed(2));
+      document.getElementById('tally-tbody').innerHTML = rows.map((r, i) => `
+        <tr class="hover:bg-black/40">
+          <td class="text-center font-serif font-bold ${r.overall !== null && i < 3 ? 'text-gold' : 'text-neutral-300'}">${r.overall === null ? '—' : '#' + (i + 1)}</td>
+          <td class="text-center font-semibold text-gold-light">#${pad2(r.cand.id)}</td>
+          <td class="text-left text-neutral-200">${escapeHtml(r.cand.country || '—')}</td>
+          <td class="text-center">${fmt(r.s)}</td>
+          <td class="text-center">${fmt(r.g)}</td>
+          <td class="text-center">${fmt(r.sq)}</td>
+          <td class="text-center">${fmt(r.fq)}</td>
+          <td class="text-center">${fmt(r.cd)}</td>
+          <td class="text-center font-bold ${r.overall !== null ? 'text-gold' : 'text-neutral-600'}">${fmt(r.overall)}</td>
+          <td class="text-center text-[10px] text-gold-light">${getCutStatusForCandidate(r.cand.id)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function selectCutTab(key) {
+      activeCutKey = key;
+      document.querySelectorAll('.cut-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.cut === key));
+      renderTopCutsPage();
+    }
+
+    function toggleCutPoolScope() {
+      showAllCutPool = !showAllCutPool;
+      const btn = document.getElementById('toggle-all-pool-btn');
+      if (btn) btn.textContent = showAllCutPool ? 'Show Cut Only' : 'Show All 50 Pool';
+      renderTopCutsPage();
+    }
+
+    function autoPopulateCut(key) {
+      deriveAdvancementsFromTally();
+      const cfg = CUT_CONFIG.find(c => c.key === key);
+      const ranked = getRankedCandidates().map(r => r.cand.id);
+      const pool = cfg.prevKey && db.advancements[cfg.prevKey].ids.length ? db.advancements[cfg.prevKey].ids : ranked;
+      db.advancements[key] = { ids: pool.slice(0, cfg.limit), manualOverride: false };
+      enqueueSettingsSync();
+      renderTopCutsPage();
+    }
+
+    function resetCutToAuto(key) {
+      db.advancements[key].manualOverride = false;
+      deriveAdvancementsFromTally();
+      enqueueSettingsSync();
+      renderTopCutsPage();
+    }
+
+    function toggleCandidateInCut(key, id) {
+      const cfg = CUT_CONFIG.find(c => c.key === key);
+      const entry = db.advancements[key];
+      const set = new Set(entry.ids);
+      if (set.has(id)) set.delete(id);
+      else if (set.size < cfg.limit) set.add(id);
+      else return showToast(`Limit reached (${cfg.limit}).`, true);
+      entry.ids = [...set].slice(0, cfg.limit);
+      entry.manualOverride = true;
+      enqueueSettingsSync();
+      renderTopCutsPage();
+    }
+
+    function renderTopCutsPage() {
+      deriveAdvancementsFromTally();
+      const cfg = CUT_CONFIG.find(c => c.key === activeCutKey) || CUT_CONFIG[0];
+      const entry = db.advancements[cfg.key];
+      const strictIds = entry.ids.slice(0, cfg.limit);
+      const ranked = getRankedCandidates();
+      const rankMap = new Map(ranked.map((r, i) => [r.cand.id, { rank: r.overall === null ? '—' : '#' + (i + 1), overall: r.overall }]));
+      const q = (document.getElementById('cut-search-input')?.value || '').trim().toLowerCase();
+
+      document.getElementById('cut-status-summary').innerHTML =
+        `<strong>${cfg.label}</strong>: ${strictIds.length} / ${cfg.limit} strict cut · <span class="text-gold">${entry.manualOverride ? 'MANUAL' : 'AUTO (TALLY)'}</span>`;
+
+      document.getElementById('cut-selected-grid').innerHTML = strictIds.map((id, idx) => {
+        const cand = db.candidates.find(c => c.id === id);
+        return `
+          <div class="gold-card rounded-xl overflow-hidden">
+            <div class="px-2.5 py-1.5 bg-black/75 text-[10px] flex justify-between"><span class="text-gold font-bold">#${idx + 1}</span><span>Cand #${pad2(id)}</span></div>
+            <div class="portrait-3-4">${renderPortrait(cand?.photo, id)}</div>
+            <div class="p-2 text-[11px] truncate">${escapeHtml(cand?.country || '—')}</div>
+          </div>
+        `;
+      }).join('') || `<div class="col-span-full text-center text-xs text-neutral-500 py-6">No candidates in ${cfg.label} yet.</div>`;
+
+      const baseRows = showAllCutPool
+        ? ranked
+        : strictIds.map(id => ranked.find(r => r.cand.id === id)).filter(Boolean);
+
+      const filtered = baseRows.filter(r => !q || String(r.cand.id).includes(q) || pad2(r.cand.id).includes(q) || (r.cand.country || '').toLowerCase().includes(q));
+      document.getElementById('cut-selector-tbody').innerHTML = filtered.map(r => {
+        const checked = strictIds.includes(r.cand.id);
+        const info = rankMap.get(r.cand.id);
+        return `
+          <tr>
+            <td class="text-center font-serif">${info.rank}</td>
+            <td class="text-center font-semibold text-gold-light">#${pad2(r.cand.id)}</td>
+            <td>${escapeHtml(r.cand.country || '—')}</td>
+            <td class="text-center">${info.overall === null ? '—' : info.overall.toFixed(2)}</td>
+            <td class="text-center text-[10px] text-gold-light">${entry.manualOverride ? 'MANUAL' : 'AUTO (TALLY)'}</td>
+            <td class="text-center"><button onclick="toggleCandidateInCut('${cfg.key}', ${r.cand.id})" class="${checked ? 'gold-btn' : 'gold-outline-btn'} rounded px-2.5 py-1 text-[10px] uppercase">${checked ? 'Selected' : 'Select'}</button></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderRosterPage() {
+      document.getElementById('roster-cards-grid').innerHTML = db.candidates.map((cand, cIdx) => `
+        <article class="gold-card rounded-2xl overflow-hidden flex flex-col">
+          <div class="px-3 py-2 bg-black/70 border-b border-gold/25 flex justify-between text-xs"><span class="font-serif font-bold text-gold">#${pad2(cand.id)}</span><span>Age: ${escapeHtml(cand.age || '—')}</span></div>
+          <div class="portrait-3-4">${renderPortrait(cand.photo, cand.id)}</div>
+          <div class="p-3.5 flex flex-col gap-2 flex-1 bg-charcoal text-xs">
+            <div><div class="text-[9px] uppercase text-gold-light/70">Country</div><div class="font-semibold">${escapeHtml(cand.country || '—')}</div></div>
+            <div><div class="text-[9px] uppercase text-gold-light/70">Name</div><div class="font-semibold text-gold-light">${escapeHtml(cand.name || '—')}</div></div>
+            <div><div class="text-[9px] uppercase text-gold-light/70">Bio</div><p class="text-[11px] text-neutral-300 whitespace-pre-wrap">${escapeHtml(cand.bio || '—')}</p></div>
+            <div><div class="text-[9px] uppercase text-gold-light/70">Advocacy</div><p class="text-[11px] text-neutral-300 whitespace-pre-wrap">${escapeHtml(cand.advocacy || '—')}</p></div>
+            <button onclick="openEditModal(${cIdx})" class="gold-outline-btn mt-auto rounded-lg py-2 text-[11px] uppercase">EDIT / UPDATE</button>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function renderClosedDoorAutoScoreDropdown() {
+      const sel = document.getElementById('cd-auto-score-candidate-select');
+      if (!sel) return;
+      const prev = sel.value;
+      sel.innerHTML = db.candidates.map((c, i) => `<option value="${i}">Candidate #${pad2(c.id)}${c.country ? ' — ' + escapeHtml(c.country) : ''}</option>`).join('');
+      if (prev !== '') sel.value = prev;
+    }
+
+    function handleClosedDoorAutoScoreClick(optionalIdx) {
+      const sel = document.getElementById('cd-auto-score-candidate-select');
+      const cIdx = (optionalIdx !== undefined && optionalIdx !== null)
+        ? parseInt(optionalIdx, 10)
+        : (parseInt(sel?.value, 10) || 0);
+      const cand = db.candidates[cIdx];
+      if (!cand) return;
+      cand.closedDoor = cand.closedDoor || createEmptyClosedDoor();
+      const hasExisting = (cand.closedDoor.scores || []).some(v => v !== '' && v !== null);
+      const run = async () => {
+        cand.closedDoor.scores = Array.from({ length: NUM_CD_JUDGES }, () =>
+          Math.random() < 0.5 ? Math.floor(Math.random() * 15) + 85 : Math.floor(Math.random() * 27) + 58
+        );
+        deriveAdvancementsFromTally();
+        renderClosedDoorPage();
+        enqueueCandidateSync(cand);
+        enqueueSettingsSync();
+        await flushSyncQueue();
+        showToast(`Auto-scored Candidate #${pad2(cand.id)} (Closed Door Interview).`);
+      };
+      if (hasExisting) {
+        pendingAutoScoreAction = run;
+        document.getElementById('confirm-modal-text').textContent = `Replace existing Closed Door Interview scores for Candidate #${pad2(cand.id)}?`;
+        document.getElementById('confirm-modal').classList.remove('hidden');
+        document.getElementById('confirm-modal').classList.add('flex');
+      } else {
+        run();
+      }
+    }
+
+    function renderClosedDoorPage() {
+      document.getElementById('cd-judges-grid').innerHTML = Array.from({ length: NUM_CD_JUDGES }, (_, jIdx) => `
+        <div class="rounded-xl border border-gold/30 bg-black/40 p-2.5">
+          <label class="block text-[10px] uppercase text-gold-light mb-1">Closed Door Judge ${jIdx + 1}</label>
+          <input type="text" value="${escapeHtml(db.closedDoorJudges[jIdx] || '')}" placeholder="Judge ${jIdx + 1} Name"
+            oninput="updateClosedDoorJudge(${jIdx}, this.value)" class="gold-input w-full rounded-lg px-2.5 py-1.5 text-xs" />
+        </div>
+      `).join('');
+
+      renderClosedDoorAutoScoreDropdown();
+
+      document.getElementById('cd-cards-grid').innerHTML = db.candidates.map((cand, cIdx) => {
+        const cd = cand.closedDoor || createEmptyClosedDoor();
+        const avg = calcAvg(cd.scores);
+        const scoresHtml = Array.from({ length: NUM_CD_JUDGES }, (_, jIdx) => `
+          <div class="rounded-lg border border-gold/25 bg-black/40 p-1.5 text-center">
+            <div class="text-[9px] text-gold-light/80 truncate">${escapeHtml((db.closedDoorJudges[jIdx] || '').trim() || `J${jIdx + 1}`)}</div>
+            <input type="number" min="0" max="100" step="0.01" value="${cd.scores[jIdx] ?? ''}" placeholder="—"
+              oninput="updateClosedDoorScore(${cIdx}, ${jIdx}, this.value)" class="gold-input w-full rounded px-1 py-1 text-[11px] text-center font-semibold text-gold-light mt-1" />
+          </div>
+        `).join('');
+
+        return `
+          <article class="gold-card rounded-2xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gold/25 pb-2">
+              <div class="font-serif text-sm font-bold text-gold">CANDIDATE #${pad2(cand.id)} <span class="font-sans text-xs font-normal text-neutral-300">· ${escapeHtml(cand.country || '—')}</span></div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="handleClosedDoorAutoScoreClick(${cIdx})" class="gold-outline-btn rounded-lg px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide">🎲 Auto-Score</button>
+                <div class="text-xs text-gold-light">Avg: <strong>${avg === null ? '—' : avg.toFixed(2)}</strong></div>
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-gold/35 bg-black/50 p-3">
+              <label class="block text-[10px] uppercase tracking-widest text-gold font-semibold mb-1.5">
+                Closed Door Question (Separate)
+              </label>
+              <textarea rows="2" placeholder="Enter closed door interview question only..."
+                oninput="updateClosedDoorField(${cIdx}, 'question', this.value)"
+                class="qa-textarea rounded-lg px-3 py-2 text-xs">${escapeHtml(cd.question)}</textarea>
+            </div>
+
+            <div class="rounded-xl border border-gold/35 bg-black/50 p-3">
+              <label class="block text-[10px] uppercase tracking-widest text-gold-light font-semibold mb-1.5">
+                Closed Door Answer (Separate)
+              </label>
+              <textarea rows="3" placeholder="Enter candidate answer only..."
+                oninput="updateClosedDoorField(${cIdx}, 'answer', this.value)"
+                class="qa-textarea rounded-lg px-3 py-2 text-xs">${escapeHtml(cd.answer)}</textarea>
+            </div>
+
+            <div class="grid grid-cols-4 sm:grid-cols-7 gap-1.5">${scoresHtml}</div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function updateClosedDoorJudge(jIdx, val) {
+      db.closedDoorJudges[jIdx] = val;
+      enqueueSettingsSync();
+    }
+
+    function updateClosedDoorField(cIdx, field, val) {
+      const c = db.candidates[cIdx];
+      c.closedDoor = c.closedDoor || createEmptyClosedDoor();
+      c.closedDoor[field] = val;
+      enqueueCandidateSync(c);
+    }
+
+    function updateClosedDoorScore(cIdx, jIdx, raw) {
+      const c = db.candidates[cIdx];
+      c.closedDoor = c.closedDoor || createEmptyClosedDoor();
+      if (raw === '') c.closedDoor.scores[jIdx] = '';
+      else {
+        const n = Math.max(0, Math.min(100, parseFloat(raw)));
+        c.closedDoor.scores[jIdx] = Number.isNaN(n) ? '' : Math.round(n * 100) / 100;
+      }
+      deriveAdvancementsFromTally();
+      enqueueCandidateSync(c);
+      enqueueSettingsSync();
+    }
+
+    function openEditModal(cIdx) {
+      const c = db.candidates[cIdx];
+      document.getElementById('modal-cand-index').value = cIdx;
+      document.getElementById('modal-cand-num').textContent = `#${pad2(c.id)}`;
+      document.getElementById('modal-country').value = c.country || '';
+      document.getElementById('modal-name').value = c.name || '';
+      document.getElementById('modal-age').value = c.age || '';
+      document.getElementById('modal-bio').value = c.bio || '';
+      document.getElementById('modal-advocacy').value = c.advocacy || '';
+      document.getElementById('modal-photo-input').value = '';
+      modalSelectedFile = null;
+      modalTempPhoto = c.photo || '';
+      document.getElementById('modal-photo-preview-box').innerHTML = renderPortrait(modalTempPhoto, c.id);
+      document.getElementById('edit-modal').classList.remove('hidden');
+      document.getElementById('edit-modal').classList.add('flex');
+    }
+
+    function closeEditModal() {
+      document.getElementById('edit-modal').classList.add('hidden');
+      document.getElementById('edit-modal').classList.remove('flex');
+    }
+
+    function handleModalPhotoSelect(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      modalSelectedFile = file;
+      const cIdx = parseInt(document.getElementById('modal-cand-index').value, 10);
+      modalTempPhoto = URL.createObjectURL(file);
+      document.getElementById('modal-photo-preview-box').innerHTML = renderPortrait(modalTempPhoto, db.candidates[cIdx].id);
+    }
+
+    function clearModalPhoto() {
+      const cIdx = parseInt(document.getElementById('modal-cand-index').value, 10);
+      modalSelectedFile = null;
+      modalTempPhoto = '';
+      document.getElementById('modal-photo-input').value = '';
+      document.getElementById('modal-photo-preview-box').innerHTML = renderPortrait('', db.candidates[cIdx].id);
+    }
+
+    async function saveCandidateModal(e) {
+      e.preventDefault();
+      const btn = document.getElementById('modal-save-btn');
+      btn.disabled = true;
+      btn.textContent = 'Syncing...';
+      try {
+        const cIdx = parseInt(document.getElementById('modal-cand-index').value, 10);
+        const c = db.candidates[cIdx];
+        c.country = document.getElementById('modal-country').value.trim();
+        c.name = document.getElementById('modal-name').value.trim();
+        c.age = document.getElementById('modal-age').value.trim();
+        c.bio = document.getElementById('modal-bio').value.trim();
+        c.advocacy = document.getElementById('modal-advocacy').value.trim();
+        if (modalSelectedFile) {
+          const res = await uploadCandidatePhoto(c.id, modalSelectedFile, 'candidate');
+          if (res.url) {
+            c.photo = res.url;
+            if (res.error) showToast(`Photo saved locally (${res.error}).`, true);
+          } else {
+            showToast(`Photo upload failed: ${res.error || 'check bucket policy'}.`, true);
+          }
+        } else if (modalTempPhoto === '') {
+          c.photo = '';
+        }
+        enqueueCandidateSync(c);
+        await flushSyncQueue();
+        closeEditModal();
+        renderAll();
+        showToast(`Candidate #${pad2(c.id)} saved & synced.`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Save & Sync';
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      deriveAdvancementsFromTally();
+      renderPage1();
+      setSyncStatus(supabaseClient ? 'syncing' : 'local');
+      await loadFromSupabase();
+      subscribeToRealtime();
+    });
+  </script>
+</body>
+</html>
